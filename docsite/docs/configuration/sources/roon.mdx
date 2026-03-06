@@ -1,0 +1,52 @@
+---
+title: Roon
+toc_min_heading_level: 2
+toc_max_heading_level: 5
+---
+
+import JsonConfig from '!!raw-loader!@site/../config/roon.json.example';
+
+Multi-scrobbler can monitor playback from [Roon](https://roon.app/) by connecting to a paired Roon Core and subscribing to zone updates through the official Roon JavaScript API.
+
+Roon playback is tracked as **zone/player activity**, so Multi-scrobbler uses the same player-state logic and scrobble thresholds it uses for other positional Sources.
+
+<DetailsAdmo type="note" summary="Authentication happens inside Roon">
+
+The Roon Source does **not** use an external OAuth flow.
+
+On first use, Multi-scrobbler registers itself as a Roon extension. To authorize it:
+
+1. Start Multi-scrobbler with the Roon Source enabled
+2. Open **Roon -> Settings -> Extensions**
+3. Find the extension named by `displayName` (defaults to `Multi-Scrobbler`)
+4. Click **Enable** or **Pair**
+
+After Roon authorizes the extension, Multi-scrobbler stores the returned pairing/token state in its normal config directory so it can reconnect on later runs.
+
+</DetailsAdmo>
+
+<DetailsAdmo type="tip" summary="Discovery vs direct connection">
+
+If `host` and `port` are omitted Multi-scrobbler will use Roon discovery on the local network.
+
+If you already know the Core websocket host/port, define both values to connect directly instead.
+
+</DetailsAdmo>
+
+### Filtering Activity
+
+The optional `zoneNamesAllow` and `zoneNamesBlock` properties can be used to include or exclude zones by **display name**, case-insensitive.
+
+Grouped playback is handled as a single Roon zone in v1.
+
+## Configuration
+
+<Config config="RoonSourceConfig" fileContent={JsonConfig} name="roon">
+        | Environmental Variable | Required? | Default | Description                                                                 |
+        | ---------------------- | --------- | ------- | :-------------------------------------------------------------------------- |
+        | `ROON_HOST`            | No        |         | Hostname or IP of the Roon Core. Omit with `ROON_PORT` to use discovery     |
+        | `ROON_PORT`            | No        |         | Websocket port of the Roon Core. Must be provided with `ROON_HOST`          |
+        | `ROON_DISPLAY_NAME`    | No        | `Multi-Scrobbler` | Extension name shown in Roon Settings -> Extensions                |
+        | `ROON_ZONE_NAMES_ALLOW`| No        |         | Comma-separated list of zone name fragments to scrobble from                |
+        | `ROON_ZONE_NAMES_BLOCK`| No        |         | Comma-separated list of zone name fragments to disallow scrobbles from      |
+</Config>

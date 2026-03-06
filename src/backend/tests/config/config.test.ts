@@ -151,4 +151,26 @@ describe('Global ENVs with Config', function () {
         expect(sources.sources[0].config?.options?.scrobbleThresholds?.percent).to.eq(20);
     });
 
+    it('Builds a Roon source from ENV config', async function () {
+        process.env.ROON_HOST = '127.0.0.1';
+        process.env.ROON_PORT = '9100';
+
+        const emitter = new EventEmitter();
+        const sources = new ScrobbleSources(emitter, {
+            localUrl: new URL('http://example.com'),
+            configDir: process.cwd(),
+            version: 'test'
+        }, loggerTest);
+        await sources.buildSourcesFromConfig();
+
+        expect(sources.sources).length(1);
+        expect(sources.sources[0].type).to.eq('roon');
+        expect(sources.sources[0].config?.data?.host).to.eq('127.0.0.1');
+        expect(sources.sources[0].config?.data?.port).to.eq(9100);
+
+        for (const source of sources.sources) {
+            await source.destroy();
+        }
+    });
+
 });

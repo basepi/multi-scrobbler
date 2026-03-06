@@ -37,7 +37,8 @@ export interface SourceStatusData {
     | 'koito'
     | 'tealfm'
     | 'rocksky'
-    | 'sonos';
+    | 'sonos'
+    | 'roon';
     display: string;
     tracksDiscovered: number;
     name: string;

@@ -1,0 +1,237 @@
+import { Logger } from "@foxxmd/logging";
+import EventEmitter from "events";
+import { createRequire } from "module";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { RoonCore, RoonPersistedState, RoonZone } from "./interfaces.js";
+
+const require = createRequire(import.meta.url);
+const RoonApi = require('node-roon-api');
+const RoonApiTransport = require('node-roon-api-transport');
+
+interface RoonApiAdapterOptions {
+    configDir: string
+    statePath: string
+    displayName: string
+    version: string
+    logger: Logger
+    host?: string
+    port?: number
+}
+
+export class RoonApiAdapter extends EventEmitter {
+    protected logger: Logger;
+    protected statePath: string;
+    protected displayName: string;
+    protected version: string;
+    protected host?: string;
+    protected port?: number;
+
+    protected roon: any;
+    protected directConnection: any;
+    protected reconnectTimeout?: NodeJS.Timeout;
+    protected discoveryStarted = false;
+    protected stopping = false;
+    protected pairedCore?: RoonCore;
+    protected zones: Map<string, RoonZone> = new Map();
+
+    constructor(options: RoonApiAdapterOptions) {
+        super();
+        this.logger = options.logger;
+        this.statePath = options.statePath;
+        this.displayName = options.displayName;
+        this.version = options.version;
+        this.host = options.host;
+        this.port = options.port;
+    }
+
+    public getPersistedState(): RoonPersistedState {
+        try {
+            const content = readFileSync(this.statePath, {encoding: 'utf8'});
+            return JSON.parse(content) as RoonPersistedState;
+        } catch (e) {
+            return {};
+        }
+    }
+
+    public setPersistedState(state: RoonPersistedState) {
+        mkdirSync(path.dirname(this.statePath), {recursive: true});
+        writeFileSync(this.statePath, JSON.stringify(state, null, 2), {encoding: 'utf8'});
+    }
+
+    protected clearPairedCore(core?: RoonCore) {
+        if (core === undefined) {
+            return;
+        }
+
+        this.pairedCore = undefined;
+        this.zones.clear();
+        this.emit('zonesUpdated', this.getZones());
+        this.emit('unpaired', core);
+    }
+
+    protected createApi() {
+        if (this.roon !== undefined) {
+            return this.roon;
+        }
+
+        this.roon = new RoonApi({
+            extension_id: 'io.github.foxxmd.multiscrobbler.roon',
+            display_name: this.displayName,
+            display_version: this.version,
+            publisher: 'FoxxMD',
+            website: 'https://github.com/FoxxMD/multi-scrobbler',
+            core_paired: (core: RoonCore) => this.onCorePaired(core),
+            core_unpaired: (core: RoonCore) => this.onCoreUnpaired(core),
+            get_persisted_state: () => this.getPersistedState(),
+            set_persisted_state: (state: RoonPersistedState) => this.setPersistedState(state),
+        });
+
+        this.roon.init_services({
+            required_services: [RoonApiTransport]
+        });
+
+        return this.roon;
+    }
+
+    protected connectDirect() {
+        if (this.host === undefined || this.port === undefined || this.directConnection !== undefined) {
+            return;
+        }
+
+        const roon = this.createApi();
+        this.logger.debug(`Connecting directly to Roon Core at ${this.host}:${this.port}`);
+        this.directConnection = roon.ws_connect({
+            host: this.host,
+            port: this.port,
+            onclose: () => {
+                const previousCore = this.pairedCore;
+                this.directConnection = undefined;
+                this.clearPairedCore(previousCore);
+                if (!this.stopping) {
+                    this.scheduleReconnect();
+                }
+            },
+            onerror: () => {
+                this.emit('error', new Error(`Encountered error while connecting to Roon Core at ${this.host}:${this.port}`));
+            }
+        });
+    }
+
+    protected scheduleReconnect() {
+        if (this.host === undefined || this.port === undefined || this.reconnectTimeout !== undefined) {
+            return;
+        }
+
+        this.reconnectTimeout = setTimeout(() => {
+            this.reconnectTimeout = undefined;
+            if (!this.stopping && this.pairedCore === undefined) {
+                this.connectDirect();
+            }
+        }, 5000);
+    }
+
+    protected hydrateZones(core: RoonCore) {
+        const transport = core.services.RoonApiTransport;
+        const zones = Object.values(transport?._zones ?? {});
+        this.zones = new Map(zones.map(x => [x.zone_id, x]));
+        this.emit('zonesUpdated', this.getZones());
+    }
+
+    protected onCorePaired(core: RoonCore) {
+        if (this.pairedCore !== undefined && this.pairedCore.core_id !== core.core_id) {
+            this.clearPairedCore(this.pairedCore);
+        }
+        this.pairedCore = core;
+
+        const transport = core.services.RoonApiTransport;
+        if (transport === undefined) {
+            this.emit('error', new Error('Roon transport service was not available after pairing'));
+            return;
+        }
+
+        transport.subscribe_zones(() => {
+            this.hydrateZones(core);
+        });
+        this.hydrateZones(core);
+        this.emit('paired', core);
+    }
+
+    protected onCoreUnpaired(core: RoonCore) {
+        if (this.pairedCore?.core_id !== core.core_id) {
+            return;
+        }
+        this.clearPairedCore(core);
+    }
+
+    public start() {
+        this.stopping = false;
+        this.createApi();
+
+        if (this.host !== undefined && this.port !== undefined) {
+            this.connectDirect();
+            return;
+        }
+
+        if (!this.discoveryStarted) {
+            this.discoveryStarted = true;
+            this.logger.debug('Starting Roon discovery');
+            this.roon.start_discovery();
+        }
+    }
+
+    public waitForPair(timeoutMs: number = 5000): Promise<boolean> {
+        if (this.isPaired()) {
+            return Promise.resolve(true);
+        }
+
+        return new Promise((resolve) => {
+            const onPaired = () => {
+                cleanup();
+                resolve(true);
+            };
+            const timeout = setTimeout(() => {
+                cleanup();
+                resolve(this.isPaired());
+            }, timeoutMs);
+
+            const cleanup = () => {
+                clearTimeout(timeout);
+                this.off('paired', onPaired);
+            };
+
+            this.on('paired', onPaired);
+        });
+    }
+
+    public stop() {
+        this.stopping = true;
+        if (this.reconnectTimeout !== undefined) {
+            clearTimeout(this.reconnectTimeout);
+            this.reconnectTimeout = undefined;
+        }
+        if (this.discoveryStarted) {
+            this.roon?.stop_discovery?.();
+            this.discoveryStarted = false;
+        }
+        if (this.directConnection !== undefined) {
+            this.directConnection.transport?.close?.();
+            this.directConnection = undefined;
+        }
+        this.roon?.disconnect_all?.();
+        this.pairedCore = undefined;
+        this.zones.clear();
+    }
+
+    public isPaired() {
+        return this.pairedCore !== undefined;
+    }
+
+    public getPairedCore() {
+        return this.pairedCore;
+    }
+
+    public getZones() {
+        return Array.from(this.zones.values());
+    }
+}

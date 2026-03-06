@@ -31,6 +31,7 @@ import { VLCData, VLCSourceConfig } from "../common/infrastructure/config/source
 import { WebScrobblerSourceConfig } from "../common/infrastructure/config/source/webscrobbler.js";
 import { YTMusicData, YTMusicSourceConfig } from "../common/infrastructure/config/source/ytmusic.js";
 import { SonosData, SonosSourceConfig } from "../common/infrastructure/config/source/sonos.js";
+import { RoonSourceConfig, RoonSourceData } from "../common/infrastructure/config/source/roon.js";
 import { WildcardEmitter } from "../common/WildcardEmitter.js";
 import { parseBool } from "../utils.js";
 import { readJson } from '../utils/DataUtils.js';
@@ -159,6 +160,8 @@ export default class ScrobbleSources {
                     return "RockskySourceConfig";
                 case 'sonos':
                     return 'SonosSourceConfig';
+                case 'roon':
+                    return 'RoonSourceConfig';
             }
     }
 
@@ -788,6 +791,26 @@ export default class ScrobbleSources {
                         });
                     }
                 }    break;                       
+                case 'roon': {
+                    const roon: RoonSourceData = {
+                        host: process.env.ROON_HOST,
+                        port: process.env.ROON_PORT !== undefined ? Number.parseInt(process.env.ROON_PORT, 10) : undefined,
+                        displayName: process.env.ROON_DISPLAY_NAME,
+                        zoneNamesAllow: process.env.ROON_ZONE_NAMES_ALLOW,
+                        zoneNamesBlock: process.env.ROON_ZONE_NAMES_BLOCK,
+                    };
+                    if (!Object.values(roon).every(x => x === undefined)) {
+                        configs.push({
+                            type: 'roon',
+                            name: 'unnamed',
+                            source: 'ENV',
+                            mode: 'single',
+                            configureAs: defaultConfigureAs,
+                            data: roon,
+                            options: transformPresetEnv('ROON')
+                        });
+                    }
+                }   break;
                 default:
                     break;
             }
@@ -1020,6 +1043,10 @@ export default class ScrobbleSources {
             case 'sonos':
                 const {SonosSource} = (await import('./SonosSource.js'));
                 newSource = await new SonosSource(name, compositeConfig as SonosSourceConfig, this.internalConfig, this.emitter);
+                break;
+            case 'roon':
+                const RoonApiSource = (await import('./RoonApiSource.js')).default;
+                newSource = await new RoonApiSource(name, compositeConfig as RoonSourceConfig, this.internalConfig, this.emitter);
                 break;
             default:
                 break;

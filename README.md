@@ -31,6 +31,7 @@ A dockerized app that monitors your music listening activity from *everywhere* a
     * [MPRIS (Linux Desktop)](https://foxxmd.github.io/multi-scrobbler/configuration/sources/mpris)
     * [Musikcube](https://foxxmd.github.io/multi-scrobbler/configuration/sources/musikcube)
     * [Plex](https://foxxmd.github.io/multi-scrobbler/configuration/sources/plex)
+    * [Roon](https://foxxmd.github.io/multi-scrobbler/configuration/sources/roon)
     * [Rocksky](https://foxxmd.github.io/multi-scrobbler/configuration/sources/rocksky-source)
     * [Sonos](https://foxxmd.github.io/multi-scrobbler/configuration/sources/sonos)
     * [Spotify](https://foxxmd.github.io/multi-scrobbler/configuration/sources/spotify)

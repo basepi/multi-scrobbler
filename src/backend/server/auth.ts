@@ -69,6 +69,8 @@ export const setupAuthRoutes = (app: ExpressWithAsync, logger: Logger, sourceMid
                 await (source as YTMusicSource).reauthenticate();
                 res.redirect((source as YTMusicSource).verificationUrl);
                 break;
+            case 'roon':
+                return res.status(200).send(`Enable or pair '${source.config.data.displayName ?? 'Multi-Scrobbler'}' in Roon Settings -> Extensions. If it is already enabled, disable it and pair it again.`);
             default:
                 return res.status(400).send(`Specified source does not have auth implemented (${source.type})`);
         }
