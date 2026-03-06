@@ -101,21 +101,29 @@ export class RoonApiAdapter extends EventEmitter {
 
         const roon = this.createApi();
         this.logger.debug(`Connecting directly to Roon Core at ${this.host}:${this.port}`);
-        this.directConnection = roon.ws_connect({
+        const connection = roon.ws_connect({
             host: this.host,
             port: this.port,
             onclose: () => {
                 const previousCore = this.pairedCore;
                 this.directConnection = undefined;
+                this.logger.warn(`Disconnected from Roon Core websocket at ${this.host}:${this.port}`);
                 this.clearPairedCore(previousCore);
                 if (!this.stopping) {
                     this.scheduleReconnect();
                 }
             },
             onerror: () => {
+                this.logger.warn(`Encountered websocket error while connecting to Roon Core at ${this.host}:${this.port}`);
                 this.emit('error', new Error(`Encountered error while connecting to Roon Core at ${this.host}:${this.port}`));
             }
         });
+        const originalOnOpen = connection.transport.onopen;
+        connection.transport.onopen = () => {
+            this.logger.info(`Connected to Roon Core websocket at ${this.host}:${this.port}; registering '${this.displayName}'`);
+            originalOnOpen?.();
+        };
+        this.directConnection = connection;
     }
 
     protected scheduleReconnect() {
@@ -123,6 +131,7 @@ export class RoonApiAdapter extends EventEmitter {
             return;
         }
 
+        this.logger.info(`Scheduling reconnect to Roon Core at ${this.host}:${this.port} in 5 seconds`);
         this.reconnectTimeout = setTimeout(() => {
             this.reconnectTimeout = undefined;
             if (!this.stopping && this.pairedCore === undefined) {
@@ -169,13 +178,14 @@ export class RoonApiAdapter extends EventEmitter {
         this.createApi();
 
         if (this.host !== undefined && this.port !== undefined) {
+            this.logger.info(`Starting Roon adapter in direct-connect mode for ${this.host}:${this.port}`);
             this.connectDirect();
             return;
         }
 
         if (!this.discoveryStarted) {
             this.discoveryStarted = true;
-            this.logger.debug('Starting Roon discovery');
+            this.logger.info('Starting Roon discovery');
             this.roon.start_discovery();
         }
     }

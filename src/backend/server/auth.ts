@@ -70,7 +70,13 @@ export const setupAuthRoutes = (app: ExpressWithAsync, logger: Logger, sourceMid
                 res.redirect((source as YTMusicSource).verificationUrl);
                 break;
             case 'roon':
-                return res.status(200).send(`Enable or pair '${source.config.data.displayName ?? 'Multi-Scrobbler'}' in Roon Settings -> Extensions. If it is already enabled, disable it and pair it again.`);
+                try {
+                    await (source as AbstractSource).tryInitialize({force: true});
+                } catch (e) {
+                    logger.error(new Error(`Could not start Roon authentication flow for ${source.name}`, {cause: e}));
+                    return res.status(500).send(`Could not start Roon authentication. ${e.message}`);
+                }
+                return res.status(200).send(`Started Roon authentication for '${source.config.data.displayName ?? 'Multi-Scrobbler'}'. Open Roon Settings -> Extensions and enable or pair it. If it is already enabled, disable it and pair it again.`);
             default:
                 return res.status(400).send(`Specified source does not have auth implemented (${source.type})`);
         }

@@ -157,11 +157,18 @@ export default class RoonApiSource extends MemoryPositionalSource {
 
     protected doAuthentication = async (): Promise<boolean> => {
         this.configureAdapter();
+        const {
+            host,
+            port,
+            displayName = 'Multi-Scrobbler',
+        } = this.config.data;
+        this.logger.info(host !== undefined && port !== undefined
+            ? `Starting Roon authentication for '${displayName}' using direct connection to ${host}:${port}`
+            : `Starting Roon authentication for '${displayName}' using local discovery`);
         this.roon.start();
 
         const paired = await this.roon.waitForPair(waitToPairMs);
         if (!paired) {
-            const displayName = this.config.data.displayName ?? 'Multi-Scrobbler';
             this.logger.info(`Waiting for Roon authorization. In Roon open Settings -> Extensions and enable or pair '${displayName}'.`);
         }
         this.authed = paired;
