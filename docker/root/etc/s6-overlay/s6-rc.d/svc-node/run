@@ -5,6 +5,9 @@
 # NODE_ARGS can be passed by ENV in docker command like "docker run foxxmd/multi-scrobbler -e NODE_ARGS=--optimize_for_size"
 echo -e "\nmulti-scrobbler is starting!"
 export NODE_ENV=production
+export TMPDIR="${TMPDIR:-/tmp}"
+mkdir -p "$TMPDIR"
+chmod 1777 "$TMPDIR" 2>/dev/null || true
 cd /app || exit
 exec \
 	  s6-setuidgid abc /usr/bin/node $NODE_ARGS /app/node_modules/.bin/tsx /app/src/backend/index.ts

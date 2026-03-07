@@ -45,7 +45,8 @@ RUN \
         /root/cache \
         /var/lib/apt/lists/* \
         /var/tmp/* \
-        /tmp/*
+        /tmp/* && \
+      mkdir -p /tmp && chmod 1777 /tmp
 
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
