@@ -122,6 +122,20 @@ describe('Roon Source', function () {
         await source.destroy();
     });
 
+    it('drops stopped zones that are not already tracked players', async function () {
+        const source = await createSource({});
+        const state = source.zoneToPlayerState({
+            zone_id: 'zone-stopped',
+            display_name: 'Kitchen',
+            state: 'stopped',
+            outputs: [{output_id: 'out-stopped', zone_id: 'zone-stopped', display_name: 'Kitchen'}],
+        });
+
+        expect(state).to.be.undefined;
+
+        await source.destroy();
+    });
+
     it('filters zone names case-insensitively', async function () {
         const source = await createSource({
             zoneNamesAllow: ['office'],

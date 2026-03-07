@@ -353,6 +353,9 @@ export default class RoonApiSource extends MemoryPositionalSource {
         const platformId: [string, string] = [zone.zone_id, NO_USER];
 
         if (status === REPORTED_PLAYER_STATUSES.stopped) {
+            if (!this.hasPlayer({platformId})) {
+                return undefined;
+            }
             return {
                 platformId,
                 status,
