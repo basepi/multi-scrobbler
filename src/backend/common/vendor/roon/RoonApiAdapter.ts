@@ -385,4 +385,63 @@ export class RoonApiAdapter extends EventEmitter {
             return await loadHistoryItems();
         }
     }
+
+    public async logBrowseTree(maxDepth: number = 2, maxItemsPerLevel: number = 50) {
+        if (!this.isPaired()) {
+            return;
+        }
+
+        const core = this.getPairedCore();
+        if (core === undefined) {
+            return;
+        }
+
+        const hierarchy = 'browse';
+        const multiSessionKey = `multi-scrobbler-tree-${Date.now()}`;
+
+        const walk = async (path: string[], itemKey: string | undefined, depth: number) => {
+            const browseResult = await this.browse(core, itemKey === undefined ? {
+                hierarchy,
+                multi_session_key: multiSessionKey,
+                pop_all: path.length === 0,
+            } : {
+                hierarchy,
+                multi_session_key: multiSessionKey,
+                item_key: itemKey,
+            });
+
+            const level = browseResult.list?.level ?? 0;
+            const title = browseResult.list?.title ?? (path[path.length - 1] ?? 'root');
+            const prefix = path.length === 0 ? 'Roon browse tree root' : `Roon browse tree ${path.join(' > ')}`;
+            this.logger.debug(`${prefix} => level ${level} '${title}'`);
+
+            if (depth >= maxDepth) {
+                return;
+            }
+
+            const loadResult = await this.load(core, {
+                hierarchy,
+                multi_session_key: multiSessionKey,
+                level,
+                offset: 0,
+                count: maxItemsPerLevel,
+            });
+
+            for (const item of loadResult.items ?? []) {
+                const itemTitle = item.title ?? '<untitled>';
+                const itemPath = [...path, itemTitle];
+                this.logger.debug(`Roon browse tree item => ${itemPath.join(' > ')} [hint=${item.hint ?? 'none'}]`);
+                if (item.hint === 'list' && item.item_key !== undefined) {
+                    await walk(itemPath, item.item_key, depth + 1);
+                }
+            }
+        };
+
+        try {
+            await walk([], undefined, 0);
+        } catch (e) {
+            this.logger.warn(`Failed while enumerating Roon browse tree`);
+            this.logger.debug(e);
+        }
+    }
 }

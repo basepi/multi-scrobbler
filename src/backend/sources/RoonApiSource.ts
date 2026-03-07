@@ -65,6 +65,7 @@ export default class RoonApiSource extends MemoryPositionalSource {
     lastHistoryCheckAt?: dayjs.Dayjs;
     historyReference: string[] = [];
     historyFailuresSuppressed = false;
+    browseTreeLogged = false;
 
     constructor(name: string, config: RoonSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         const {
@@ -227,6 +228,7 @@ export default class RoonApiSource extends MemoryPositionalSource {
         this.lastHistoryCheckAt = undefined;
         this.historyReference = [];
         this.historyFailuresSuppressed = false;
+        this.browseTreeLogged = false;
     }
 
     protected shouldPollHistory(force = false) {
@@ -714,6 +716,10 @@ export default class RoonApiSource extends MemoryPositionalSource {
 
     protected async fetchHistoryCandidates(limit: number = defaultHistoryFetchCount, hydrateReference = false) {
         try {
+            if ((this.config.options?.logPayload || isDebugMode()) && !this.browseTreeLogged) {
+                this.browseTreeLogged = true;
+                await this.roon?.logBrowseTree(2, 25);
+            }
             const entries = await this.getHistoryEntries(limit);
             this.markHistoryAvailable();
             if (hydrateReference) {
