@@ -306,6 +306,7 @@ export class RoonApiAdapter extends EventEmitter {
     protected async browseToPath(core: RoonCore, pathTitles: string[], multiSessionKey: string, hierarchy: string): Promise<ResolvedBrowseState> {
         let result = await this.browse(core, {hierarchy, multi_session_key: multiSessionKey, pop_all: true});
         let list = result.list;
+        this.logger.debug(`Resolving Roon browse path ${pathTitles.join(' > ')} from root '${list?.title ?? hierarchy}'`);
 
         for (const title of pathTitles) {
             const level = list?.level ?? 0;
@@ -316,6 +317,8 @@ export class RoonApiAdapter extends EventEmitter {
                 offset: 0,
                 count: Math.max(100, list?.count ?? 100),
             });
+            const availableTitles = (loadResult.items ?? []).map((item) => item.title ?? '<untitled>');
+            this.logger.debug(`Roon browse level ${level} options => ${availableTitles.join(' | ')}`);
             const normalizedTarget = this.normalizeBrowseTitle(title);
             const selected = (loadResult.items ?? []).find((item) => this.normalizeBrowseTitle(item.title) === normalizedTarget)
                 ?? (loadResult.items ?? []).find((item) => this.normalizeBrowseTitle(item.title).includes(normalizedTarget));
@@ -323,6 +326,7 @@ export class RoonApiAdapter extends EventEmitter {
             if (selected?.item_key === undefined) {
                 throw new Error(`Could not find Roon browse item '${title}' while resolving history path`);
             }
+            this.logger.debug(`Selected Roon browse item '${selected.title ?? title}' for target '${title}'`);
 
             result = await this.browse(core, {
                 hierarchy,
@@ -331,6 +335,8 @@ export class RoonApiAdapter extends EventEmitter {
             });
             list = result.list;
         }
+
+        this.logger.debug(`Resolved Roon browse path ${pathTitles.join(' > ')} to level ${list?.level ?? 0} titled '${list?.title ?? 'unknown'}'`);
 
         return {
             pathTitles: [...pathTitles],
