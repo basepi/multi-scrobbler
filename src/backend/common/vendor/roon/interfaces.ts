@@ -31,6 +31,7 @@ export interface RoonZone {
     display_name?: string
     outputs?: RoonOutput[]
     state?: RoonZoneTransportState
+    seek_position?: number
     now_playing?: RoonNowPlaying
     queue_time_remaining?: number
     [key: string]: any

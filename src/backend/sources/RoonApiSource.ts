@@ -193,6 +193,10 @@ export default class RoonApiSource extends MemoryPositionalSource {
         return zone.display_name ?? zone.zone_id;
     }
 
+    protected getZonePosition(zone: RoonZone) {
+        return zone.now_playing?.seek_position ?? zone.seek_position ?? 0;
+    }
+
     isZoneValid(zone: RoonZone): true | string {
         const zoneName = this.getZoneName(zone);
         const normalizedName = zoneName.toLocaleLowerCase();
@@ -207,6 +211,9 @@ export default class RoonApiSource extends MemoryPositionalSource {
         const status = ZONE_TO_PLAYER_STATE[zone.state ?? ''] ?? REPORTED_PLAYER_STATUSES.unknown;
         if (status === REPORTED_PLAYER_STATUSES.stopped) {
             return true;
+        }
+        if (status === REPORTED_PLAYER_STATUSES.unknown) {
+            return 'Zone transport state is unknown';
         }
 
         const nowPlaying = zone.now_playing;
@@ -276,7 +283,7 @@ export default class RoonApiSource extends MemoryPositionalSource {
         ]);
         const artistCredits = artistLine !== undefined ? parseArtistCredits(artistLine, true, false) : undefined;
         const artists = [artistCredits?.primary, ...(artistCredits?.secondary ?? [])].filter((x): x is string => x !== undefined);
-        const position = nowPlaying.seek_position ?? 0;
+        const position = zone.now_playing?.seek_position ?? zone.seek_position ?? 0;
         const trackId = (() => {
             for (const value of [nowPlaying.item_key, nowPlaying.queue_item_id]) {
                 if (value === undefined || value === null) {
@@ -325,10 +332,7 @@ export default class RoonApiSource extends MemoryPositionalSource {
         const valid = this.isZoneValid(zone);
         if (valid !== true) {
             this.filterFailed(`Dropping Roon zone '${this.getZoneName(zone)}' because ${valid}`);
-            return {
-                platformId,
-                status,
-            };
+            return undefined;
         }
 
         const play = RoonApiSource.formatPlayObj(zone);

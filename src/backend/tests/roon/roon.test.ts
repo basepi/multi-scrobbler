@@ -104,9 +104,20 @@ describe('Roon Source', function () {
             }
         });
 
-        expect(state).to.not.be.undefined;
-        expect(state?.status).to.eq('playing');
-        expect(state?.play).to.be.undefined;
+        expect(state).to.be.undefined;
+
+        await source.destroy();
+    });
+
+    it('drops zones with unknown transport state', async function () {
+        const source = await createSource({});
+        const state = source.zoneToPlayerState({
+            zone_id: 'zone-unknown',
+            display_name: 'Some Source',
+            outputs: [{output_id: 'out-unknown', zone_id: 'zone-unknown', display_name: 'Some Source'}],
+        });
+
+        expect(state).to.be.undefined;
 
         await source.destroy();
     });
