@@ -29,7 +29,7 @@ After Roon authorizes the extension, Multi-scrobbler stores the returned pairing
 
 If `host` and `port` are omitted Multi-scrobbler will use Roon discovery on the local network.
 
-If you already know the Core websocket host/port, define both values to connect directly instead.
+If you already know the Core websocket host/port, define both values to connect directly instead. On a default install, `9330` is a good port to try first.
 
 </DetailsAdmo>
 
@@ -45,7 +45,7 @@ Grouped playback is handled as a single Roon zone in v1.
         | Environmental Variable | Required? | Default | Description                                                                 |
         | ---------------------- | --------- | ------- | :-------------------------------------------------------------------------- |
         | `ROON_HOST`            | No        |         | Hostname or IP of the Roon Core. Omit with `ROON_PORT` to use discovery     |
-        | `ROON_PORT`            | No        |         | Websocket port of the Roon Core. Must be provided with `ROON_HOST`          |
+        | `ROON_PORT`            | No        |         | Websocket port of the Roon Core. On many default installs this is `9330`    |
         | `ROON_DISPLAY_NAME`    | No        | `Multi-Scrobbler` | Extension name shown in Roon Settings -> Extensions                |
         | `ROON_ZONE_NAMES_ALLOW`| No        |         | Comma-separated list of zone name fragments to scrobble from                |
         | `ROON_ZONE_NAMES_BLOCK`| No        |         | Comma-separated list of zone name fragments to disallow scrobbles from      |

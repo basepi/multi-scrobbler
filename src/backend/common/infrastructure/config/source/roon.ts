@@ -16,7 +16,7 @@ export interface RoonSourceData extends CommonSourceData, PollingOptions {
      *
      * Must be provided together with `host`.
      *
-     * @examples [9100]
+     * @examples [9330]
      * */
     port?: number
 

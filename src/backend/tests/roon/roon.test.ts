@@ -44,7 +44,7 @@ describe('Roon Source', function () {
     it('parses zone allow and block filters as lowercase arrays', async function () {
         const source = await createSource({
             host: '127.0.0.1',
-            port: 9100,
+            port: 9330,
             zoneNamesAllow: ['Office', 'Living Room'],
             zoneNamesBlock: ['Bedroom'],
         });
@@ -204,7 +204,7 @@ describe('Roon Source Construction', function () {
                     name: 'MyRoon',
                     data: {
                         host: '127.0.0.1',
-                        port: 9100
+                        port: 9330
                     }
                 }
             ]
