@@ -14,6 +14,7 @@ import { RoonApiAdapter } from "../common/vendor/roon/RoonApiAdapter.js";
 import { RoonNowPlaying, RoonZone } from "../common/vendor/roon/interfaces.js";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.js";
 import { isPortReachable } from "../utils/NetworkUtils.js";
+import { hashObject } from "../utils/StringUtils.js";
 import { getFirstNonEmptyString, isDebugMode } from "../utils.js";
 import { parseArtistCredits, parseArrayFromMaybeString } from "../utils/StringUtils.js";
 import { MemoryPositionalSource } from "./MemoryPositionalSource.js";
@@ -36,6 +37,7 @@ export default class RoonApiSource extends MemoryPositionalSource {
     zoneNamesAllow: string[] = [];
     zoneNamesBlock: string[] = [];
     logFilterFailure: false | 'debug' | 'warn';
+    loggedZonePayloads: Set<string> = new Set();
 
     constructor(name: string, config: RoonSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         const {
@@ -197,6 +199,33 @@ export default class RoonApiSource extends MemoryPositionalSource {
         return zone.now_playing?.seek_position ?? zone.seek_position ?? 0;
     }
 
+    protected logZonePayload(zone: RoonZone) {
+        if (!(this.config.options?.logPayload || isDebugMode())) {
+            return;
+        }
+
+        const summary = {
+            zone_id: zone.zone_id,
+            display_name: zone.display_name,
+            state: zone.state,
+            seek_position: zone.seek_position,
+            now_playing: zone.now_playing,
+            outputs: (zone.outputs ?? []).map((output) => ({
+                output_id: output.output_id,
+                display_name: output.display_name,
+                state: output.state,
+                source_controls: output.source_controls,
+            })),
+        };
+        const summaryHash = hashObject(summary);
+        if (this.loggedZonePayloads.has(summaryHash)) {
+            return;
+        }
+
+        this.loggedZonePayloads.add(summaryHash);
+        this.logger.debug(`Roon zone payload => ${JSON.stringify(summary)}`);
+    }
+
     isZoneValid(zone: RoonZone): true | string {
         const zoneName = this.getZoneName(zone);
         const normalizedName = zoneName.toLocaleLowerCase();
@@ -346,6 +375,7 @@ export default class RoonApiSource extends MemoryPositionalSource {
 
     getRecentlyPlayed = async () => {
         const zones = this.roon?.getZones() ?? [];
+        zones.forEach((zone) => this.logZonePayload(zone));
         const playerStates = zones
             .map(x => this.zoneToPlayerState(x))
             .filter((x): x is PlayerStateDataMaybePlay => x !== undefined);
