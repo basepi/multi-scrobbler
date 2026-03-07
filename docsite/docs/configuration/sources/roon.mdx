@@ -8,7 +8,12 @@ import JsonConfig from '!!raw-loader!@site/../config/roon.json.example';
 
 Multi-scrobbler can monitor playback from [Roon](https://roon.app/) by connecting to a paired Roon Core and subscribing to zone updates through the official Roon JavaScript API.
 
-Roon playback is tracked as **zone/player activity**, so Multi-scrobbler uses the same player-state logic and scrobble thresholds it uses for other positional Sources.
+Roon playback uses a **hybrid model**:
+
+- live local playback comes from transport zones/player activity
+- completed listens can also be read from **My Stuff -> History**, which is how ARC activity is captured
+
+This keeps normal now-playing behavior for local Roon zones while allowing ARC listens to be scrobbled after they land in Roon History.
 
 <DetailsAdmo type="note" summary="Authentication happens inside Roon">
 
@@ -35,9 +40,15 @@ If you already know the Core websocket host/port, define both values to connect 
 
 ### Filtering Activity
 
-The optional `zoneNamesAllow` and `zoneNamesBlock` properties can be used to include or exclude zones by **display name**, case-insensitive.
+The optional `zoneNamesAllow` and `zoneNamesBlock` properties can be used to include or exclude **transport zones** by display name, case-insensitive.
 
 Grouped playback is handled as a single Roon zone in v1.
+
+### History Scrobbling
+
+`historyScrobbling` is enabled by default. When enabled, Multi-scrobbler polls the Roon browse tree for `My Stuff -> History` every `historyCheckInterval` seconds.
+
+`historyBrowsePath` is an advanced override for non-English or unusual Roon browse trees. Most users should leave it at the default value.
 
 ## Configuration
 
@@ -47,6 +58,9 @@ Grouped playback is handled as a single Roon zone in v1.
         | `ROON_HOST`            | No        |         | Hostname or IP of the Roon Core. Omit with `ROON_PORT` to use discovery     |
         | `ROON_PORT`            | No        |         | Websocket port of the Roon Core. Must be provided with `ROON_HOST`          |
         | `ROON_DISPLAY_NAME`    | No        | `Multi-Scrobbler` | Extension name shown in Roon Settings -> Extensions                |
-        | `ROON_ZONE_NAMES_ALLOW`| No        |         | Comma-separated list of zone name fragments to scrobble from                |
-        | `ROON_ZONE_NAMES_BLOCK`| No        |         | Comma-separated list of zone name fragments to disallow scrobbles from      |
+        | `ROON_ZONE_NAMES_ALLOW`| No        |         | Comma-separated list of transport zone name fragments to scrobble from      |
+        | `ROON_ZONE_NAMES_BLOCK`| No        |         | Comma-separated list of transport zone name fragments to disallow           |
+        | `ROON_HISTORY_SCROBBLING` | No     | `true`  | Enable polling Roon History for completed listens, including ARC            |
+        | `ROON_HISTORY_CHECK_INTERVAL` | No | `30`    | Minimum number of seconds between history refreshes                         |
+        | `ROON_HISTORY_BROWSE_PATH` | No    | `My Stuff,History` | Advanced comma-separated browse path override for Roon History   |
 </Config>

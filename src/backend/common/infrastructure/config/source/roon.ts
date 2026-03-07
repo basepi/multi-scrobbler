@@ -37,6 +37,27 @@ export interface RoonSourceData extends CommonSourceData, PollingOptions {
      * Do not scrobble zones whose display names contain strings from this list (case-insensitive).
      * */
     zoneNamesBlock?: string | string[]
+
+    /**
+     * Poll Roon browse history for completed listens, including ARC activity that does not appear as a transport zone.
+     *
+     * @default true
+     * */
+    historyScrobbling?: boolean
+
+    /**
+     * Minimum number of seconds between history refreshes.
+     *
+     * @default 30
+     * */
+    historyCheckInterval?: number
+
+    /**
+     * Advanced override for the browse node titles used to navigate to Roon History.
+     *
+     * @default ["My Stuff", "History"]
+     * */
+    historyBrowsePath?: string[]
 }
 
 export interface RoonSourceConfig extends CommonSourceConfig {

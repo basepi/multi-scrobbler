@@ -153,7 +153,10 @@ describe('Global ENVs with Config', function () {
 
     it('Builds a Roon source from ENV config', async function () {
         process.env.ROON_HOST = '127.0.0.1';
-        process.env.ROON_PORT = '9100';
+        process.env.ROON_PORT = '9330';
+        process.env.ROON_HISTORY_SCROBBLING = 'true';
+        process.env.ROON_HISTORY_CHECK_INTERVAL = '45';
+        process.env.ROON_HISTORY_BROWSE_PATH = 'My Stuff,History';
 
         const emitter = new EventEmitter();
         const sources = new ScrobbleSources(emitter, {
@@ -166,7 +169,10 @@ describe('Global ENVs with Config', function () {
         expect(sources.sources).length(1);
         expect(sources.sources[0].type).to.eq('roon');
         expect(sources.sources[0].config?.data?.host).to.eq('127.0.0.1');
-        expect(sources.sources[0].config?.data?.port).to.eq(9100);
+        expect(sources.sources[0].config?.data?.port).to.eq(9330);
+        expect(sources.sources[0].config?.data?.historyScrobbling).to.eq(true);
+        expect(sources.sources[0].config?.data?.historyCheckInterval).to.eq(45);
+        expect(sources.sources[0].config?.data?.historyBrowsePath).to.eql(['My Stuff', 'History']);
 
         for (const source of sources.sources) {
             await source.destroy();

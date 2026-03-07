@@ -6,9 +6,12 @@
     "data": {
       "displayName": "Multi-Scrobbler",
       "host": "192.168.0.50",
-      "port": 9100,
+      "port": 9330,
       "zoneNamesAllow": ["Office", "Living Room"],
-      "zoneNamesBlock": []
+      "zoneNamesBlock": [],
+      "historyScrobbling": true,
+      "historyCheckInterval": 30,
+      "historyBrowsePath": ["My Stuff", "History"]
     },
     "options": {
       "logPayload": false,

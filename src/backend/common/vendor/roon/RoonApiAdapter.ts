@@ -3,11 +3,29 @@ import EventEmitter from "events";
 import { createRequire } from "module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { RoonCore, RoonPersistedState, RoonZone } from "./interfaces.js";
+import {
+    RoonBrowseItem,
+    RoonBrowseList,
+    RoonBrowseLoadOptions,
+    RoonBrowseLoadResult,
+    RoonBrowseOptions,
+    RoonBrowseResult,
+    RoonCore,
+    RoonPersistedState,
+    RoonZone,
+} from "./interfaces.js";
 
 const require = createRequire(import.meta.url);
 const RoonApi = require('node-roon-api');
+const RoonApiBrowse = require('node-roon-api-browse');
 const RoonApiTransport = require('node-roon-api-transport');
+
+interface ResolvedBrowseState {
+    pathTitles: string[]
+    hierarchy: string
+    multiSessionKey: string
+    level: number
+}
 
 interface RoonApiAdapterOptions {
     configDir: string
@@ -34,6 +52,7 @@ export class RoonApiAdapter extends EventEmitter {
     protected stopping = false;
     protected pairedCore?: RoonCore;
     protected zones: Map<string, RoonZone> = new Map();
+    protected historyBrowseState?: ResolvedBrowseState;
 
     constructor(options: RoonApiAdapterOptions) {
         super();
@@ -66,6 +85,7 @@ export class RoonApiAdapter extends EventEmitter {
 
         this.pairedCore = undefined;
         this.zones.clear();
+        this.historyBrowseState = undefined;
         this.emit('zonesUpdated', this.getZones());
         this.emit('unpaired', core);
     }
@@ -89,7 +109,7 @@ export class RoonApiAdapter extends EventEmitter {
         });
 
         this.roon.init_services({
-            required_services: [RoonApiTransport]
+            required_services: [RoonApiTransport, RoonApiBrowse]
         });
 
         return this.roon;
@@ -153,6 +173,7 @@ export class RoonApiAdapter extends EventEmitter {
             this.clearPairedCore(this.pairedCore);
         }
         this.pairedCore = core;
+        this.historyBrowseState = undefined;
 
         const transport = core.services.RoonApiTransport;
         if (transport === undefined) {
@@ -244,5 +265,118 @@ export class RoonApiAdapter extends EventEmitter {
 
     public getZones() {
         return Array.from(this.zones.values());
+    }
+
+    protected getBrowseService(core: RoonCore = this.pairedCore as RoonCore) {
+        const browse = core?.services?.RoonApiBrowse;
+        if (browse === undefined) {
+            throw new Error('Roon browse service was not available after pairing');
+        }
+        return browse;
+    }
+
+    protected browse(core: RoonCore, opts: RoonBrowseOptions): Promise<RoonBrowseResult> {
+        return new Promise((resolve, reject) => {
+            this.getBrowseService(core).browse(opts, (error, body) => {
+                if (error !== false) {
+                    reject(new Error(`Roon browse request failed: ${error}`));
+                    return;
+                }
+                resolve(body);
+            });
+        });
+    }
+
+    protected load(core: RoonCore, opts: RoonBrowseLoadOptions): Promise<RoonBrowseLoadResult> {
+        return new Promise((resolve, reject) => {
+            this.getBrowseService(core).load(opts, (error, body) => {
+                if (error !== false) {
+                    reject(new Error(`Roon browse load failed: ${error}`));
+                    return;
+                }
+                resolve(body);
+            });
+        });
+    }
+
+    protected normalizeBrowseTitle(value?: string) {
+        return value?.trim().toLocaleLowerCase() ?? '';
+    }
+
+    protected async browseToPath(core: RoonCore, pathTitles: string[], multiSessionKey: string, hierarchy: string): Promise<ResolvedBrowseState> {
+        let result = await this.browse(core, {hierarchy, multi_session_key: multiSessionKey, pop_all: true});
+        let list = result.list;
+
+        for (const title of pathTitles) {
+            const level = list?.level ?? 0;
+            const loadResult = await this.load(core, {
+                hierarchy,
+                multi_session_key: multiSessionKey,
+                level,
+                offset: 0,
+                count: Math.max(100, list?.count ?? 100),
+            });
+            const normalizedTarget = this.normalizeBrowseTitle(title);
+            const selected = (loadResult.items ?? []).find((item) => this.normalizeBrowseTitle(item.title) === normalizedTarget)
+                ?? (loadResult.items ?? []).find((item) => this.normalizeBrowseTitle(item.title).includes(normalizedTarget));
+
+            if (selected?.item_key === undefined) {
+                throw new Error(`Could not find Roon browse item '${title}' while resolving history path`);
+            }
+
+            result = await this.browse(core, {
+                hierarchy,
+                multi_session_key: multiSessionKey,
+                item_key: selected.item_key,
+            });
+            list = result.list;
+        }
+
+        return {
+            pathTitles: [...pathTitles],
+            hierarchy,
+            multiSessionKey,
+            level: list?.level ?? 0,
+        };
+    }
+
+    public async getHistoryItems(pathTitles: string[], count: number = 100): Promise<RoonBrowseItem[]> {
+        if (!this.isPaired()) {
+            return [];
+        }
+
+        const core = this.getPairedCore();
+        if (core === undefined) {
+            return [];
+        }
+
+        const hierarchy = 'browse';
+        const multiSessionKey = 'multi-scrobbler-history';
+        const pathKey = pathTitles.map((x) => this.normalizeBrowseTitle(x)).join('>');
+
+        const loadHistoryItems = async () => {
+            if (this.historyBrowseState === undefined
+                || this.historyBrowseState.hierarchy !== hierarchy
+                || this.historyBrowseState.multiSessionKey !== multiSessionKey
+                || this.historyBrowseState.pathTitles.map((x) => this.normalizeBrowseTitle(x)).join('>') !== pathKey) {
+                this.historyBrowseState = await this.browseToPath(core, pathTitles, multiSessionKey, hierarchy);
+            }
+
+            const {items = []} = await this.load(core, {
+                hierarchy,
+                multi_session_key: multiSessionKey,
+                level: this.historyBrowseState.level,
+                offset: 0,
+                count,
+            });
+            return items;
+        };
+
+        try {
+            return await loadHistoryItems();
+        } catch (e) {
+            this.historyBrowseState = undefined;
+            return await loadHistoryItems();
+        }
     }
 }

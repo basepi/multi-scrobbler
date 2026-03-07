@@ -798,6 +798,9 @@ export default class ScrobbleSources {
                         displayName: process.env.ROON_DISPLAY_NAME,
                         zoneNamesAllow: process.env.ROON_ZONE_NAMES_ALLOW,
                         zoneNamesBlock: process.env.ROON_ZONE_NAMES_BLOCK,
+                        historyScrobbling: process.env.ROON_HISTORY_SCROBBLING !== undefined ? parseBool(process.env.ROON_HISTORY_SCROBBLING) : undefined,
+                        historyCheckInterval: process.env.ROON_HISTORY_CHECK_INTERVAL !== undefined ? Number.parseInt(process.env.ROON_HISTORY_CHECK_INTERVAL, 10) : undefined,
+                        historyBrowsePath: process.env.ROON_HISTORY_BROWSE_PATH !== undefined ? process.env.ROON_HISTORY_BROWSE_PATH.split(',').map((x) => x.trim()).filter((x) => x !== '') : undefined,
                     };
                     if (!Object.values(roon).every(x => x === undefined)) {
                         configs.push({
