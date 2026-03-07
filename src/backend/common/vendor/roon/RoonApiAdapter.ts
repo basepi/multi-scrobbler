@@ -80,6 +80,7 @@ export class RoonApiAdapter extends EventEmitter {
             display_name: this.displayName,
             display_version: this.version,
             publisher: 'FoxxMD',
+            email: 'foxxmd@users.noreply.github.com',
             website: 'https://github.com/FoxxMD/multi-scrobbler',
             core_paired: (core: RoonCore) => this.onCorePaired(core),
             core_unpaired: (core: RoonCore) => this.onCoreUnpaired(core),
