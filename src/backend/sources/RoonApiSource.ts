@@ -159,6 +159,7 @@ export default class RoonApiSource extends MemoryPositionalSource {
 
     protected doAuthentication = async (): Promise<boolean> => {
         this.configureAdapter();
+        this.loggedZonePayloads.clear();
         const {
             host,
             port,
